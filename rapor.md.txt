@@ -1,0 +1,96 @@
+# Okul Bilgi Sistemi (OBS) Çekirdeği - Rapor
+
+## 1. Projenin Amacı
+Bu projede amacım, bir eğitim kurumunun temel akademik işlevlerini yönetebilecek güçlü bir veritabanı sistemi kurmaktı.  
+Web arayüzü geliştirmedim; odak tamamen **veritabanı mantığı, veri bütünlüğü ve iş kuralları** üzerine.  
+
+Sistemle:
+- Öğrenciler kayıt olabiliyor  
+- Derslere yazılabiliyor  
+- Notlar girilebiliyor ve transkript alınabiliyor  
+- Bölümlere ait ders listeleri görüntülenebiliyor  
+
+…yani temel akademik süreçler sorunsuz çalışıyor.
+
+
+
+## 2. Veritabanı Tasarımı
+
+### 2.1 Tablolar ve Açıklamalar
+- **bolumler**: Akademik bölümleri saklıyor.  
+  - Sütunlar: `bolum_id` (PK → benzersiz bölüm numarası), `bolum_adi`  
+
+- **ogretmenler**: Öğretmen bilgilerini tutuyor.  
+  - Sütunlar: `ogretmen_id` (PK → benzersiz öğretmen numarası), ad, soyad, `bolum_id` (FK → hangi bölüme bağlı olduğunu gösterir)  
+
+- **dersler**: Dersler ve sorumlu öğretmeni saklıyor.  
+  - Sütunlar: `ders_id` (PK → benzersiz ders numarası), `ders_kodu`, `ders_adi`, kredi, `ogretmen_id` (FK → dersi veren öğretmen)  
+
+- **ogrenciler**: Öğrencilerin bilgilerini tutuyor.  
+  - Sütunlar: `ogrenci_id` (PK → benzersiz öğrenci numarası), `ogrenci_no`, ad, soyad, `bolum_id` (FK → öğrencinin bölümü)  
+
+- **ogrenci_dersleri**: Öğrencilerin aldıkları dersler ve notları.  
+  - Sütunlar: `kayit_id` (PK → benzersiz kayıt numarası), `ogrenci_id` (FK → hangi öğrenci), `ders_id` (FK → hangi ders), vize_notu, final_notu, yil, donem  
+  - Unique Constraint: Bir öğrenci aynı dersi aynı yıl ve dönemde tekrar alamaz.  
+
+> **Not:** PK = Primary Key (birincil anahtar, her satırı benzersiz yapar), FK = Foreign Key (yabancı anahtar, tablolar arası ilişki kurar).
+
+---
+
+### 2.2 Normalizasyon ve Veri Bütünlüğü
+- Tablolar 3. normal formda tasarlandı.  
+- Her tablo tek bir konuya odaklanıyor, böylece veri tekrarları önleniyor.  
+- Foreign key ve check constraint’lerle veri bütünlüğü sağlandı.  
+  - Örn: Notlar 0-100 arası, krediler pozitif.  
+
+---
+
+## 3. Fonksiyonlar ve Prosedürler
+
+### 3.1 Fonksiyonlar
+- `fn_harf_notu_hesapla(vize, final)`  
+  - Vize %40, Final %60 ile ortalamayı hesaplıyor  
+  - Ortalamaya göre harf notu döndürüyor: AA, BA, BB, CC, DC, DD, FF  
+
+- `fn_ders_gecme_durumu(vize, final)`  
+  - Ortalama ≥50 ve final ≥45 ise “Geçti”, değilse “Kaldı”  
+
+### 3.2 Stored Procedure’ler
+- `sp_ogrenci_derse_kayit(p_ogrenci_id, p_ders_id, p_yil, p_donem)`  
+  - Öğrenciyi derse kaydediyor  
+  - Önce öğrencinin aynı dersi alıp almadığını kontrol ediyor  
+  - Eğer almışsa anlamlı hata mesajı veriyor  
+
+- `sp_not_girisi(p_kayit_id, p_vize, p_final)`  
+  - İlgili kaydı buluyor ve vize/final notlarını güncelliyor  
+  - Not aralığını kontrol ediyor, 0-100 değilse hata veriyor  
+
+---
+
+## 4. View’lar (Görünümler)
+- `view_transkript`  
+  - Öğrencinin tüm transkript bilgilerini gösteriyor  
+  - İçerik: öğrenci_no, ad-soyad, ders_kodu, ders_adi, kredi, vize, final, yıl, dönem  
+
+- `view_bolum_ders_listesi`  
+  - Bölümlere ait ders listesini gösteriyor  
+  - İçerik: bolum_adi, ders_kodu, ders_adi, kredi, ogretmen_ad_soyad  
+
+---
+
+## 5. Test ve Kontrol
+- Gruplama ve JOIN sorguları ile:
+  - Bölümlere göre öğrenci sayısı  
+  - Derslerin not ortalamaları  
+  - Öğrencilerin aldığı dersler ve notlar  
+- Fonksiyon, prosedür ve view’lar tek satır SELECT/CALL sorguları ile test edildi.  
+
+---
+
+## 6. Sonuç
+- Tasarladığım veritabanı **güçlü, güvenli ve tutarlı**  
+- Fonksiyonlar ve prosedürler iş kurallarını garanti ediyor  
+- View’lar sayesinde karmaşık sorgular kullanıcıya gösterilmiyor, temiz veri sunuluyor  
+
+>  Bu sistem bir çekirdek, ileride web veya mobil uygulama ile kolayca entegre edilebilir.  
+
